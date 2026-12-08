@@ -4,6 +4,7 @@
 디스코드 웹후크(환경변수 DISCORD_WEBHOOK)로 보낸다. 이미 보낸 링크는
 seen.json에 기록해 다음 날 반복하지 않는다.
 """
+import difflib
 import email.utils
 import hashlib
 import html
@@ -154,12 +155,15 @@ def collect(seen):
         for it in items:
             if not it["title"] or not it["link"]:
                 continue
-            if need_filter and not KEYWORDS.search(it["title"] + " " + it["summary"][:300]):
+            if need_filter and not KEYWORDS.search(it["title"]):
                 continue
             if it["date"] and now - it["date"] > timedelta(hours=MAX_AGE_HOURS):
                 continue
             nt = norm_title(it["title"])
-            if key(it["link"]) in seen or key("t:" + nt) in seen or nt in batch_titles:
+            if key(it["link"]) in seen or key("t:" + nt) in seen:
+                continue
+            # 같은 사건을 여러 매체가 비슷한 제목으로 낸 경우 하나만
+            if any(difflib.SequenceMatcher(None, nt, b).ratio() > 0.6 for b in batch_titles):
                 continue
             batch_titles.add(nt)
             src = it["via"] or name
